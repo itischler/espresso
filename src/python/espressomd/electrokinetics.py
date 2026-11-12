@@ -355,6 +355,46 @@ class EKPoissonSolverNode(ScriptInterfaceHelper):
     def potential(self, value):
         self.call_method("set_potential", value=value)
 
+    @property
+    def permittivity(self):
+        return self.call_method("get_permittivity")
+
+    @permittivity.setter
+    def permittivity(self, value):
+        self.call_method("set_permittivity", value=value)
+
+    @property
+    def is_boundary(self):
+        return self.call_method("get_is_boundary")
+
+    @is_boundary.setter
+    def is_boundary(self, value):
+        raise RuntimeError("Property 'is_boundary' is read-only.")
+
+    @property
+    def potential_boundary(self):
+        """
+        Returns
+        -------
+        :class:`~espressomd.electrokinetics.PotentialBoundary`
+            If the node has a fixed potential
+        ``None``
+            Otherwise
+        """
+        potential = self.call_method("get_potential_at_boundary")
+        if potential is not None:
+            return PotentialBoundary(potential)
+        return None
+
+    @potential_boundary.setter
+    def potential_boundary(self, value):
+        if isinstance(value, PotentialBoundary):
+            value = value.potential
+        elif value is not None:
+            raise TypeError(
+                "Parameter 'value' must be an instance of PotentialBoundary or None")
+        self.call_method("set_potential_at_boundary", value=value)
+
 
 @script_interface_register
 class EKPoissonSolverSlice(ScriptInterfaceHelper):
@@ -393,6 +433,9 @@ class EKPoissonSolverSlice(ScriptInterfaceHelper):
 
     def _getter(self, attr):
         value_grid, shape = self.call_method(f"get_{attr}")
+        if attr == "potential_at_boundary":
+            value_grid = [
+                None if x is None else PotentialBoundary(x) for x in value_grid]
         return utils.array_locked(np.reshape(value_grid, shape))
 
     def _setter(self, attr, values):
@@ -426,6 +469,46 @@ class EKPoissonSolverSlice(ScriptInterfaceHelper):
     @potential.setter
     def potential(self, values):
         self._setter("potential", values)
+
+    @property
+    def permittivity(self):
+        return self._getter("permittivity")
+
+    @permittivity.setter
+    def permittivity(self, values):
+        if np.any(np.asarray(values, dtype=float) <= 0.):
+            raise ValueError("Parameter 'permittivity' must be > 0")
+        self._setter("permittivity", values)
+
+    @property
+    def is_boundary(self):
+        return self._getter("is_boundary")
+
+    @is_boundary.setter
+    def is_boundary(self, values):
+        raise RuntimeError("Property 'is_boundary' is read-only.")
+
+    @property
+    def potential_boundary(self):
+        """
+        Returns
+        -------
+        (N, M, L) array_like of :class:`~espressomd.electrokinetics.PotentialBoundary` or ``None``
+        """
+        return self._getter("potential_at_boundary")
+
+    @potential_boundary.setter
+    def potential_boundary(self, values):
+        type_error_msg = "Parameter 'values' must be an array_like of PotentialBoundary or None"
+        values = np.copy(values)
+        if values.dtype != np.dtype("O"):
+            raise TypeError(type_error_msg)
+        for index in np.ndindex(*values.shape):
+            if values[index] is not None:
+                if not isinstance(values[index], PotentialBoundary):
+                    raise TypeError(type_error_msg)
+                values[index] = np.array(values[index].potential)
+        self._setter("potential_at_boundary", values=values)
 
 
 @script_interface_register

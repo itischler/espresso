@@ -27,9 +27,16 @@
 
 #include <walberla_bridge/electrokinetics/PoissonSolver.hpp>
 
+#include <script_interface/Variant.hpp>
+
 #include <utils/Vector.hpp>
 #include <utils/mpi/reduce_optional.hpp>
 
+#include <boost/mpi/collectives/all_reduce.hpp>
+
+#include <functional>
+#include <optional>
+#include <stdexcept>
 #include <string>
 
 namespace ScriptInterface::walberla {
@@ -56,6 +63,61 @@ Variant EKPoissonSolverNode::do_call_method(std::string const &name,
     context()->parallel_try_catch([&]() {
       m_ek_poisson_solver->set_node_potential(m_index,
                                               potential * m_conv_potential);
+    });
+    return {};
+  }
+
+  if (name == "get_permittivity") {
+    std::optional<double> result;
+    context()->parallel_try_catch([&]() {
+      result = m_ek_poisson_solver->get_node_permittivity(m_index);
+    });
+    return Utils::Mpi::reduce_optional(context()->get_comm(), result) /
+           m_conv_permittivity;
+  }
+  if (name == "set_permittivity") {
+    auto const value = get_value<double>(params, "value");
+    context()->parallel_try_catch([&]() {
+      if (not(value > 0.)) {
+        throw std::domain_error("Parameter 'permittivity' must be > 0");
+      }
+      m_ek_poisson_solver->set_node_permittivity(m_index,
+                                                 value * m_conv_permittivity);
+    });
+    return {};
+  }
+  if (name == "get_is_boundary") {
+    std::optional<bool> result;
+    context()->parallel_try_catch([&]() {
+      result = m_ek_poisson_solver->get_node_is_boundary(m_index);
+    });
+    return Utils::Mpi::reduce_optional(context()->get_comm(), result);
+  }
+  if (name == "get_potential_at_boundary") {
+    std::optional<bool> is_boundary;
+    context()->parallel_try_catch([&]() {
+      is_boundary = m_ek_poisson_solver->get_node_is_boundary(m_index);
+    });
+    auto const any_boundary = boost::mpi::all_reduce(
+        context()->get_comm(), is_boundary ? *is_boundary : false,
+        std::logical_or<>());
+    if (any_boundary) {
+      auto const result =
+          m_ek_poisson_solver->get_node_potential_at_boundary(m_index);
+      return Utils::Mpi::reduce_optional(context()->get_comm(), result) /
+             m_conv_potential;
+    }
+    return Variant{None{}};
+  }
+  if (name == "set_potential_at_boundary") {
+    context()->parallel_try_catch([&]() {
+      if (is_none(params.at("value"))) {
+        m_ek_poisson_solver->remove_node_from_potential_boundary(m_index);
+      } else {
+        auto const value = get_value<double>(params, "value");
+        m_ek_poisson_solver->set_node_potential_boundary(
+            m_index, value * m_conv_potential);
+      }
     });
     return {};
   }

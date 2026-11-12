@@ -85,6 +85,42 @@ Variant EKPoissonSolverSlice::do_call_method(std::string const &name,
     return {};
   }
 
+  if (name == "get_permittivity") {
+    Variant result;
+    context()->parallel_try_catch([&]() {
+      result = call(&LatticeModel::get_slice_permittivity, {1},
+                    1. / m_conv_permittivity);
+    });
+    return result;
+  }
+  if (name == "set_permittivity") {
+    context()->parallel_try_catch([&]() {
+      call(&LatticeModel::set_slice_permittivity, {1}, m_conv_permittivity);
+    });
+    return {};
+  }
+  if (name == "get_is_boundary") {
+    Variant result;
+    context()->parallel_try_catch([&]() {
+      result = call(&LatticeModel::get_slice_is_boundary, {1});
+    });
+    return result;
+  }
+  if (name == "get_potential_at_boundary") {
+    Variant result;
+    context()->parallel_try_catch([&]() {
+      result = call(&LatticeModel::get_slice_potential_at_boundary, {1},
+                    1. / m_conv_potential);
+    });
+    return result;
+  }
+  if (name == "set_potential_at_boundary") {
+    context()->parallel_try_catch([&]() {
+      call(&LatticeModel::set_slice_potential_boundary, {1}, m_conv_potential);
+    });
+    return {};
+  }
+
   return {};
 }
 

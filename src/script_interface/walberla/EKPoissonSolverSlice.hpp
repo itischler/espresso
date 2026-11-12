@@ -48,6 +48,7 @@ class EKPoissonSolverSlice : public LatticeSlice<EKFieldSerializer> {
   std::shared_ptr<LatticeModel> m_ek_poisson_solver;
   std::shared_ptr<EKPoissonSolver> m_ek_solver_sip;
   double m_conv_potential;
+  double m_conv_permittivity;
   std::unordered_map<std::string, std::vector<int>> m_shape_val;
 
 public:
@@ -63,6 +64,10 @@ public:
     m_slice_upper_corner =
         get_value<Utils::Vector3i>(params, "slice_upper_corner");
     m_shape_val["potential"] = std::vector<int>{1};
+    m_conv_permittivity = m_ek_solver_sip->get_conversion_factor_permittivity();
+    m_shape_val["permittivity"] = std::vector<int>{1};
+    m_shape_val["is_boundary"] = std::vector<int>{1};
+    m_shape_val["potential_at_boundary"] = std::vector<int>{1};
   }
 
   Variant do_call_method(std::string const &name,

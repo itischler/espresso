@@ -45,6 +45,7 @@ class EKPoissonSolverNode
   Utils::Vector3i m_index;
   Utils::Vector3i m_grid_size;
   double m_conv_potential;
+  double m_conv_permittivity;
 
 public:
   EKPoissonSolverNode() {
@@ -58,6 +59,7 @@ public:
     m_ek_poisson_solver = ek_sip->get_instance();
     assert(m_ek_poisson_solver);
     m_conv_potential = ek_sip->get_conversion_factor_potential();
+    m_conv_permittivity = ek_sip->get_conversion_factor_permittivity();
     m_grid_size = m_ek_poisson_solver->get_lattice().get_grid_dimensions();
     m_index = get_mapped_index(get_value<Utils::Vector3i>(params, "index"),
                                m_grid_size);
