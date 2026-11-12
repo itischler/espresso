@@ -128,7 +128,7 @@ public:
     }
   }
 
-  void setup_fft(bool) override {}
+  void setup(bool) override {}
 
   [[nodiscard]] bool is_gpu() const noexcept override {
     return Architecture == lbmpy::Arch::GPU;

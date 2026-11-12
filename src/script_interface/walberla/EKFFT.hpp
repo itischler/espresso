@@ -85,7 +85,7 @@ protected:
 #endif
       auto const use_gpu_aware =
           m_gpu and ::communication_environment->is_mpi_gpu_aware();
-      m_instance->setup_fft(use_gpu_aware);
+      m_instance->setup(use_gpu_aware);
     }
   }
 

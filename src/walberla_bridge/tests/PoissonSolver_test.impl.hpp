@@ -103,7 +103,7 @@ template <typename FloatType, lbmpy::Arch Architecture> struct Fixture {
         single_precision, false, 0u);
     auto ek_solver_handle = Factory<Architecture>::new_ek_solver(
         params.lattice, 0.01, single_precision);
-    ek_solver_handle->setup_fft(false);
+    ek_solver_handle->setup(false);
     auto &ek_species = *ek_species_handle;
     auto &ek_solver = *ek_solver_handle;
     BOOST_CHECK_EQUAL(ek_solver.is_double_precision(), not single_precision);
@@ -159,7 +159,7 @@ template <lbmpy::Arch Architecture> struct FixtureNone {
   void runTest() {
     auto ek_solver =
         walberla::PoissonSolverNone<double, Architecture>(params.lattice);
-    ek_solver.setup_fft(false);
+    ek_solver.setup(false);
     BOOST_CHECK(ek_solver.is_double_precision());
     BOOST_CHECK_EQUAL(ek_solver.is_gpu(), Architecture == lbmpy::Arch::GPU);
     // no-op

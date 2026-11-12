@@ -73,7 +73,7 @@ public:
                                    std::vector<double> const &potential) = 0;
   virtual void ghost_communication() = 0;
 
-  virtual void setup_fft(bool use_gpu_aware) = 0;
+  virtual void setup(bool use_gpu_aware) = 0;
 
   [[nodiscard]] virtual bool is_gpu() const noexcept = 0;
   [[nodiscard]] virtual bool is_double_precision() const noexcept = 0;

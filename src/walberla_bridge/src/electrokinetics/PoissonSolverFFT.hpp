@@ -298,7 +298,7 @@ public:
     return static_cast<std::size_t>(m_potential_field_with_ghosts_id);
   }
 
-  void setup_fft([[maybe_unused]] bool use_gpu_aware) override {
+  void setup([[maybe_unused]] bool use_gpu_aware) override {
     auto const grid_range = get_lattice().get_local_grid_range();
     heffte::plan_options options = heffte::default_options<
         typename heffte_container<ComplexType>::backend>();
