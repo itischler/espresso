@@ -132,6 +132,7 @@ target_link_libraries(
           espresso::walberla_codegen
           $<$<BOOL:${Kokkos_ENABLE_CUDA}>:Kokkos::kokkos>
           $<$<BOOL:${ESPRESSO_BUILD_WITH_FFTW}>:Heffte::Heffte>
+          $<$<BOOL:${ESPRESSO_BUILD_WITH_HYPRE}>:HYPRE::HYPRE>
           $<$<BOOL:${ESPRESSO_BUILD_WITH_WALBERLA_AVX}>:espresso::avx_flags>
           $<$<BOOL:${ESPRESSO_BUILD_WITH_CUDA}>:OpenMP::OpenMP_CUDA>
           OpenMP::OpenMP_CXX)

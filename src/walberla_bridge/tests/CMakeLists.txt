@@ -56,6 +56,8 @@ espresso_add_test(SRC lb_kernels_unit_tests.cpp)
 espresso_add_test(SRC ek_kernels_unit_tests.cpp)
 if(ESPRESSO_BUILD_WITH_HYPRE)
   espresso_add_test(SRC multigrid_stencil_test.cpp)
+  espresso_add_test(SRC HypreStructSystem_test.cpp DEPENDS HYPRE::HYPRE
+                    NUM_PROC 2)
 endif()
 espresso_add_test(SRC LatticeWalberla_unit_tests.cpp DEPENDS Boost::mpi
                   NUM_PROC 2)
