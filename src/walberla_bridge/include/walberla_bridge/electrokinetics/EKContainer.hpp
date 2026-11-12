@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 template <class EKSpecies> class EKContainer {
@@ -124,6 +125,10 @@ public:
   }
 
   void solve_poisson() const { m_poisson_solver->solve(); }
+
+  [[nodiscard]] std::string pop_poisson_solver_warning() const {
+    return m_poisson_solver->pop_solver_warning();
+  }
 
   [[nodiscard]] std::size_t get_potential_field_id() const {
     return m_poisson_solver->get_potential_field_id();

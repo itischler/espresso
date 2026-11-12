@@ -22,6 +22,7 @@
 #ifdef ESPRESSO_WALBERLA
 
 #include "BoxGeometry.hpp"
+#include "communication.hpp"
 #include "LocalBox.hpp"
 #include "ek/EKReactions.hpp"
 #include "ek/EKWalberla.hpp"
@@ -85,6 +86,10 @@ void EKWalberla::propagate() {
                              ek_species->get_valency());
   }
   ek_container->solve_poisson();
+  if (auto const warning = ek_container->pop_poisson_solver_warning();
+      not warning.empty() and ::this_node == 0) {
+    runtimeWarningMsg() << warning;
+  }
 
   FieldsConnector connector{};
   System::get_system().lb.connect(connector);

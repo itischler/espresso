@@ -53,6 +53,7 @@
 #include <numbers>
 #include <ranges>
 #include <stdexcept>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -197,6 +198,21 @@ template <lbmpy::Arch Architecture> struct FixtureNone {
     BOOST_CHECK_EQUAL(potential.size(), std::size_t(dim[0] * dim[1] * dim[2]));
     BOOST_CHECK(std::ranges::all_of(potential,
                                     [](double value) { return value == 0.; }));
+
+    // local permittivity and potential boundaries are optional features
+    BOOST_CHECK_THROW(std::ignore = ek_solver.get_node_permittivity(lc),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(ek_solver.set_node_permittivity(lc, 1.),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(std::ignore = ek_solver.get_slice_permittivity(lc, uc),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(ek_solver.set_node_potential_boundary(lc, 1.),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(std::ignore = ek_solver.get_node_is_boundary(lc),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(ek_solver.clear_potential_boundaries(),
+                      std::runtime_error);
+    BOOST_CHECK(ek_solver.pop_solver_warning().empty());
 
     auto const node = lc;
     auto const node_potential_ref = 0.125;

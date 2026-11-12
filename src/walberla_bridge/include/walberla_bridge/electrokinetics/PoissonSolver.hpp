@@ -22,9 +22,15 @@
 #include <walberla_bridge/LatticeModel.hpp>
 #include <walberla_bridge/LatticeWalberla.hpp>
 
+#include <utils/Vector.hpp>
+
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 #include <utility>
 
 namespace walberla {
@@ -78,8 +84,81 @@ public:
   [[nodiscard]] virtual bool is_gpu() const noexcept = 0;
   [[nodiscard]] virtual bool is_double_precision() const noexcept = 0;
 
+  /** @name Local permittivity (optional feature) */
+  /**@{*/
+  [[nodiscard]] virtual std::optional<double>
+  get_node_permittivity(Utils::Vector3i const &, bool = false) const {
+    throw_unsupported("Local permittivity");
+  }
+  virtual bool set_node_permittivity(Utils::Vector3i const &, double) {
+    throw_unsupported("Local permittivity");
+  }
+  [[nodiscard]] virtual std::vector<double>
+  get_slice_permittivity(Utils::Vector3i const &,
+                         Utils::Vector3i const &) const {
+    throw_unsupported("Local permittivity");
+  }
+  virtual void set_slice_permittivity(Utils::Vector3i const &,
+                                      Utils::Vector3i const &,
+                                      std::vector<double> const &) {
+    throw_unsupported("Local permittivity");
+  }
+  /**@}*/
+
+  /** @name Fixed-potential cells (optional feature) */
+  /**@{*/
+  [[nodiscard]] virtual std::optional<bool>
+  get_node_is_boundary(Utils::Vector3i const &, bool = false) const {
+    throw_unsupported("Potential boundaries");
+  }
+  [[nodiscard]] virtual std::optional<double>
+  get_node_potential_at_boundary(Utils::Vector3i const &, bool = false) const {
+    throw_unsupported("Potential boundaries");
+  }
+  virtual bool set_node_potential_boundary(Utils::Vector3i const &, double) {
+    throw_unsupported("Potential boundaries");
+  }
+  virtual bool remove_node_from_potential_boundary(Utils::Vector3i const &) {
+    throw_unsupported("Potential boundaries");
+  }
+  [[nodiscard]] virtual std::vector<bool>
+  get_slice_is_boundary(Utils::Vector3i const &,
+                        Utils::Vector3i const &) const {
+    throw_unsupported("Potential boundaries");
+  }
+  [[nodiscard]] virtual std::vector<std::optional<double>>
+  get_slice_potential_at_boundary(Utils::Vector3i const &,
+                                  Utils::Vector3i const &) const {
+    throw_unsupported("Potential boundaries");
+  }
+  virtual void
+  set_slice_potential_boundary(Utils::Vector3i const &,
+                               Utils::Vector3i const &,
+                               std::vector<std::optional<double>> const &) {
+    throw_unsupported("Potential boundaries");
+  }
+  virtual void clear_potential_boundaries() {
+    throw_unsupported("Potential boundaries");
+  }
+  virtual void update_potential_boundary_from_shape(std::vector<int> const &,
+                                                    std::vector<double> const &) {
+    throw_unsupported("Potential boundaries");
+  }
+  /**@}*/
+
+  /**
+   * @brief Return and clear the warning of the last solve.
+   * An empty string means there is nothing to report.
+   */
+  [[nodiscard]] virtual std::string pop_solver_warning() { return {}; }
+
 protected:
   void register_vtk_field_filters(walberla::vtk::VTKOutput &) override {}
+
+  [[noreturn]] static void throw_unsupported(std::string const &feature) {
+    throw std::runtime_error(feature +
+                             " is not supported by this Poisson solver");
+  }
 };
 
 } // namespace walberla
