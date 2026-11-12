@@ -33,6 +33,21 @@ BOOST_AUTO_TEST_CASE(non_convergence) {
 BOOST_AUTO_TEST_CASE(shape_and_unsupported) {
   test_shape_and_unsupported<lbmpy::Arch::GPU>();
 }
+BOOST_AUTO_TEST_CASE(plate_capacitor_across_ranks) {
+  test_plate_capacitor_across_ranks<lbmpy::Arch::GPU>();
+}
+BOOST_AUTO_TEST_CASE(uniform_charge_periodic) {
+  test_uniform_charge_periodic<lbmpy::Arch::GPU>();
+}
+BOOST_AUTO_TEST_CASE(point_charges_periodic) {
+  test_point_charges_periodic<lbmpy::Arch::GPU>();
+}
+BOOST_AUTO_TEST_CASE(shape_across_ranks) {
+  test_shape_across_ranks<lbmpy::Arch::GPU>();
+}
+BOOST_AUTO_TEST_CASE(slice_accessors) {
+  test_slice_accessors<lbmpy::Arch::GPU>();
+}
 BOOST_AUTO_TEST_CASE(cannot_mix_backends) {
   auto lattice = std::make_shared<LatticeWalberla>(Vector3i{4, 4, 10},
                                                    mpi_shape, mpi_shape, 1u);

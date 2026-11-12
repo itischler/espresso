@@ -40,7 +40,10 @@ public:
   [[nodiscard]] virtual int get_n_iterations() const noexcept = 0;
   /** @brief Final relative residual of the last solve. */
   [[nodiscard]] virtual double get_residual() const noexcept = 0;
-  /** @brief Number of matrix assemblies + PFMG setups so far. */
+  /**
+   * @brief Number of matrix setups (assembly + PFMG setup) since the last
+   * setup() call.
+   */
   [[nodiscard]] virtual int get_n_setups() const noexcept = 0;
 };
 

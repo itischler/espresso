@@ -118,6 +118,8 @@ public:
 private:
   static constexpr bool is_cpu = Architecture == lbmpy::Arch::CPU;
 
+  /** The script interface keeps the MPI environment alive (ResourceManager
+   *  lock), so hypre is finalized before MPI. */
   std::shared_ptr<multigrid::HypreEnvironment> m_env;
   Utils::Vector<bool, 3> m_periodicity;
   double m_tolerance;
@@ -128,6 +130,8 @@ private:
   bool m_matrix_dirty = true;
   bool m_rhs_dirty = true;
   bool m_singular = false;
+  /** Whether this rank owns the gauge cell of the singular system. */
+  bool m_owns_gauge_cell = false;
 
   BlockDataID m_potential_field_id;
   BlockDataID m_charge_field_id;
@@ -138,7 +142,6 @@ private:
   std::shared_ptr<HostCommunicator> m_host_communication;
 
   std::unique_ptr<multigrid::HypreStructSystem> m_hypre;
-  Buffer m_matrix{};
   Buffer m_boundary_rhs{};
   Buffer m_rho_weight{};
   Buffer m_rhs{};
@@ -236,7 +239,6 @@ public:
         m_env, MPI_COMM_WORLD, ilower, iupper, periods, m_tolerance,
         m_max_iterations);
     auto const n = m_hypre->n_local_cells();
-    m_matrix = make_buffer(multigrid::stencil_size * n);
     m_boundary_rhs = make_buffer(n);
     m_rho_weight = make_buffer(n);
     m_rhs = make_buffer(n);
@@ -294,6 +296,9 @@ public:
     pack_rhs_and_initial_guess();
     if (m_singular) {
       subtract_mean(m_rhs);
+      if (m_owns_gauge_cell) {
+        zero_gauge_cell_rhs();
+      }
     }
     auto const result = m_hypre->solve(m_rhs.data(), m_solution.data());
     if (m_singular) {
@@ -310,7 +315,6 @@ public:
       m_warning = message.str();
     }
     ghost_communication();
-    apply_grounded_ghost_layers();
     integrate_vtk_writers();
   }
 
@@ -318,7 +322,10 @@ public:
     return std::exchange(m_warning, std::string{});
   }
 
-  void ghost_communication() override { (*m_potential_communication)(); }
+  void ghost_communication() override {
+    (*m_potential_communication)();
+    apply_grounded_ghost_layers();
+  }
 
   [[nodiscard]] std::optional<double>
   get_node_potential(Utils::Vector3i const &node,
@@ -426,7 +433,7 @@ public:
   get_node_potential_at_boundary(Utils::Vector3i const &node,
                                  bool consider_ghosts = false) const override {
     auto bc = get_block_and_cell(get_lattice(), node, consider_ghosts);
-    if (not bc) {
+    if (not bc or mask_field(*bc->block)->get(bc->cell) == 0u) {
       return std::nullopt;
     }
     return {value_field(*bc->block)->get(bc->cell)};
@@ -500,6 +507,8 @@ public:
       std::vector<double> const &data_flat) override {
     auto const &lattice = get_lattice();
     auto const grid = lattice.get_grid_dimensions();
+    assert(raster_flat.size() ==
+           static_cast<std::size_t>(Utils::product(grid)));
     auto const data = fill_3D_scalar_array(data_flat, grid);
     auto const n_y = static_cast<std::size_t>(grid[1]);
     auto const n_z = static_cast<std::size_t>(grid[2]);
@@ -658,16 +667,6 @@ private:
     }
   }
 
-  static void upload(Buffer &buffer, std::vector<double> const &values) {
-    if constexpr (is_cpu) {
-      buffer = values;
-    } else {
-#if defined(__CUDACC__)
-      buffer.upload(values);
-#endif
-    }
-  }
-
   /** All ranks must rebuild together, even if only one rank changed data. */
   void synchronize_dirty_flags() {
     std::array<int, 2> flags{static_cast<int>(m_matrix_dirty),
@@ -678,29 +677,85 @@ private:
     m_rhs_dirty = flags[1] != 0;
   }
 
+  /** Whether any rank has a user-pinned cell. */
+  bool has_pinned_cells_globally() {
+    auto const *mask = mask_field(*get_lattice().get_blocks()->begin());
+    auto const [lc, uc] = get_lattice().get_local_grid_range();
+    auto const dims = uc - lc;
+    int has_pinned = 0;
+    for (int z = 0; z < dims[2] and not has_pinned; ++z) {
+      for (int y = 0; y < dims[1] and not has_pinned; ++y) {
+        for (int x = 0; x < dims[0] and not has_pinned; ++x) {
+          has_pinned = mask->get(x, y, z) != 0u ? 1 : 0;
+        }
+      }
+    }
+    MPI_Allreduce(MPI_IN_PLACE, &has_pinned, 1, MPI_INT, MPI_LOR,
+                  MPI_COMM_WORLD);
+    return has_pinned != 0;
+  }
+
   void rebuild_system() {
     (*m_host_communication)();
+    m_singular = m_periodicity[0] and m_periodicity[1] and m_periodicity[2] and
+                 not has_pinned_cells_globally();
     auto &block = *get_lattice().get_blocks()->begin();
     auto const *eps = permittivity_field(block);
     auto const *mask = mask_field(block);
     auto const *value = value_field(block);
     auto const [lc, uc] = get_lattice().get_local_grid_range();
-    auto const system = multigrid::assemble(
-        uc - lc, lc, get_lattice().get_grid_dimensions(),
+    auto const grid = get_lattice().get_grid_dimensions();
+    /* Gauge fixing: the fully periodic system without pinned cells is
+     * singular (phi is defined up to a constant). The cell at global
+     * (0, 0, 0) is then pinned to 0 internally (not stored in the mask). The
+     * callables are also queried one cell into the ghost layer, hence the
+     * periodic wrap of the global coordinates. */
+    auto const is_gauge_cell = [singular = m_singular, lc, grid](int x, int y,
+                                                                 int z) {
+      if (not singular) {
+        return false;
+      }
+      auto const local = Utils::Vector3i{x, y, z};
+      for (std::size_t d = 0; d < 3; ++d) {
+        if ((lc[d] + local[d] + grid[d]) % grid[d] != 0) {
+          return false;
+        }
+      }
+      return true;
+    };
+    auto system = multigrid::assemble(
+        uc - lc, lc, grid,
         {m_periodicity[0], m_periodicity[1], m_periodicity[2]},
         [eps](int x, int y, int z) { return eps->get(x, y, z); },
-        [mask](int x, int y, int z) { return mask->get(x, y, z) != 0u; },
-        [value](int x, int y, int z) { return value->get(x, y, z); });
-    int has_pinned = system.has_pinned_cells ? 1 : 0;
-    MPI_Allreduce(MPI_IN_PLACE, &has_pinned, 1, MPI_INT, MPI_LOR,
-                  MPI_COMM_WORLD);
-    m_singular = has_pinned == 0 and m_periodicity[0] and m_periodicity[1] and
-                 m_periodicity[2];
-    upload(m_boundary_rhs, system.boundary_rhs);
-    upload(m_rho_weight, system.rho_weight);
-    if (m_matrix_dirty) {
-      upload(m_matrix, system.matrix);
-      m_hypre->set_matrix(m_matrix.data());
+        [mask, &is_gauge_cell](int x, int y, int z) {
+          return mask->get(x, y, z) != 0u or is_gauge_cell(x, y, z);
+        },
+        [value, &is_gauge_cell](int x, int y, int z) {
+          return is_gauge_cell(x, y, z) ? 0. : value->get(x, y, z);
+        });
+    /* The gauge equation is dropped, but the neutralizing background must
+     * still include the charge of the gauge cell: its rhs entry takes part
+     * in the mean subtraction and is zeroed afterwards. */
+    m_owns_gauge_cell = m_singular and lc == Utils::Vector3i{0, 0, 0};
+    if (m_owns_gauge_cell) {
+      system.rho_weight[multigrid::linear_index(0, 0, 0, uc - lc)] = 1.;
+    }
+    if constexpr (is_cpu) {
+      m_boundary_rhs = std::move(system.boundary_rhs);
+      m_rho_weight = std::move(system.rho_weight);
+      if (m_matrix_dirty) {
+        m_hypre->set_matrix(system.matrix.data());
+      }
+    } else {
+#if defined(__CUDACC__)
+      m_boundary_rhs.upload(system.boundary_rhs);
+      m_rho_weight.upload(system.rho_weight);
+      if (m_matrix_dirty) {
+        Buffer matrix(system.matrix.size());
+        matrix.upload(system.matrix);
+        m_hypre->set_matrix(matrix.data());
+      }
+#endif
     }
     m_matrix_dirty = false;
     m_rhs_dirty = false;
@@ -766,14 +821,28 @@ private:
     }
   }
 
+  /** Pin the rhs of the gauge cell, local cell (0, 0, 0), to 0. */
+  void zero_gauge_cell_rhs() {
+    if constexpr (is_cpu) {
+      m_rhs[0] = 0.;
+    } else {
+#if defined(__CUDACC__)
+      multigrid::check_cuda(cudaMemset(m_rhs.data(), 0, sizeof(double)),
+                            "cudaMemset");
+#endif
+    }
+  }
+
   /** Remove the global mean (neutralizing background / k=0 mode). */
   void subtract_mean(Buffer &buffer) {
     auto const local = local_sum(buffer);
     double global = 0.;
     MPI_Allreduce(&local, &global, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-    auto const mean =
-        global / static_cast<double>(
-                     Utils::product(get_lattice().get_grid_dimensions()));
+    auto const grid = get_lattice().get_grid_dimensions();
+    auto const n_cells = static_cast<double>(grid[0]) *
+                         static_cast<double>(grid[1]) *
+                         static_cast<double>(grid[2]);
+    auto const mean = global / n_cells;
     if constexpr (is_cpu) {
       for (auto &v : buffer) {
         v -= mean;
