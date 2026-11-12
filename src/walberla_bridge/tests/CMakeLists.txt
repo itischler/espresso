@@ -54,12 +54,23 @@ endfunction()
 espresso_add_test(SRC ResourceManager_test.cpp)
 espresso_add_test(SRC lb_kernels_unit_tests.cpp)
 espresso_add_test(SRC ek_kernels_unit_tests.cpp)
+# hypre is statically embedded in espresso_walberla: tests only need its
+# headers, linking HYPRE::HYPRE would add a second copy of the library
+function(espresso_add_hypre_includes TARGET_NAME)
+  if(ESPRESSO_BUILD_WITH_HYPRE)
+    target_include_directories(
+      ${TARGET_NAME} SYSTEM
+      PRIVATE $<TARGET_PROPERTY:HYPRE::HYPRE,INTERFACE_INCLUDE_DIRECTORIES>)
+  endif()
+endfunction()
+
 if(ESPRESSO_BUILD_WITH_HYPRE)
   espresso_add_test(SRC multigrid_stencil_test.cpp)
-  espresso_add_test(SRC HypreStructSystem_test.cpp DEPENDS HYPRE::HYPRE
-                    NUM_PROC 2)
+  espresso_add_test(SRC HypreStructSystem_test.cpp NUM_PROC 2)
+  espresso_add_hypre_includes(HypreStructSystem_test)
   espresso_add_test(SRC PoissonSolverMultigrid_test.cpp DEPENDS Boost::mpi
-                    HYPRE::HYPRE NUM_PROC 2)
+                    NUM_PROC 2)
+  espresso_add_hypre_includes(PoissonSolverMultigrid_test)
 endif()
 espresso_add_test(SRC LatticeWalberla_unit_tests.cpp DEPENDS Boost::mpi
                   NUM_PROC 2)
@@ -73,12 +84,12 @@ espresso_add_test(SRC EKinWalberlaImpl_unit_tests.cpp DEPENDS Boost::mpi
                   NUM_PROC 2)
 espresso_add_test(
   SRC PoissonSolver_test.cpp DEPENDS Boost::mpi
-  $<$<BOOL:${ESPRESSO_BUILD_WITH_FFTW}>:Heffte::Heffte>
-  $<$<BOOL:${ESPRESSO_BUILD_WITH_HYPRE}>:HYPRE::HYPRE> NUM_PROC 2)
+  $<$<BOOL:${ESPRESSO_BUILD_WITH_FFTW}>:Heffte::Heffte> NUM_PROC 2)
+espresso_add_hypre_includes(PoissonSolver_test)
 if(ESPRESSO_BUILD_WITH_CUDA AND WALBERLA_BUILD_WITH_CUDA)
-  espresso_add_test(
-    SRC PoissonSolver_test_cuda.cu DEPENDS Boost::mpi CUDA::cudart
-    $<$<BOOL:${ESPRESSO_BUILD_WITH_HYPRE}>:HYPRE::HYPRE>)
+  espresso_add_test(SRC PoissonSolver_test_cuda.cu DEPENDS Boost::mpi
+                    CUDA::cudart)
+  espresso_add_hypre_includes(PoissonSolver_test_cuda)
   target_compile_definitions(PoissonSolver_test_cuda
                              PRIVATE ESPRESSO_TEST_BUILD_FOR_GPU)
 endif()

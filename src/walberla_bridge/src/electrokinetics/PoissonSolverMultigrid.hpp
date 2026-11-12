@@ -233,7 +233,8 @@ public:
       periods[d] = m_periodicity[d] ? grid[d] : 0;
     }
     m_hypre = std::make_unique<multigrid::HypreStructSystem>(
-        m_env, MPI_COMM_WORLD, ilower, iupper, periods);
+        m_env, MPI_COMM_WORLD, ilower, iupper, periods, m_tolerance,
+        m_max_iterations);
     auto const n = m_hypre->n_local_cells();
     m_matrix = make_buffer(multigrid::stencil_size * n);
     m_boundary_rhs = make_buffer(n);
@@ -699,7 +700,7 @@ private:
     upload(m_rho_weight, system.rho_weight);
     if (m_matrix_dirty) {
       upload(m_matrix, system.matrix);
-      m_hypre->set_matrix(m_matrix.data(), m_tolerance, m_max_iterations);
+      m_hypre->set_matrix(m_matrix.data());
     }
     m_matrix_dirty = false;
     m_rhs_dirty = false;

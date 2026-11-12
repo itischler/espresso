@@ -59,11 +59,15 @@ HypreEnvironment::~HypreEnvironment() { HYPRE_Finalize(); }
 
 void HypreEnvironment::activate() const {
   if (m_backend == HypreBackend::device) {
-    HYPRE_SetMemoryLocation(HYPRE_MEMORY_DEVICE);
-    HYPRE_SetExecutionPolicy(HYPRE_EXEC_DEVICE);
+    check_hypre(HYPRE_SetMemoryLocation(HYPRE_MEMORY_DEVICE),
+                "HYPRE_SetMemoryLocation");
+    check_hypre(HYPRE_SetExecutionPolicy(HYPRE_EXEC_DEVICE),
+                "HYPRE_SetExecutionPolicy");
   } else {
-    HYPRE_SetMemoryLocation(HYPRE_MEMORY_HOST);
-    HYPRE_SetExecutionPolicy(HYPRE_EXEC_HOST);
+    check_hypre(HYPRE_SetMemoryLocation(HYPRE_MEMORY_HOST),
+                "HYPRE_SetMemoryLocation");
+    check_hypre(HYPRE_SetExecutionPolicy(HYPRE_EXEC_HOST),
+                "HYPRE_SetExecutionPolicy");
   }
 }
 

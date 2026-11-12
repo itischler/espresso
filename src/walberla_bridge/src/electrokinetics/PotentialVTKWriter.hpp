@@ -47,6 +47,8 @@ namespace walberla {
 template <typename FloatType, typename OutputType = float>
 class PotentialVTKWriter : public vtk::BlockCellDataWriter<OutputType, 1u> {
 public:
+  using vtk::BlockCellDataWriter<OutputType, 1u>::evaluate;
+
   PotentialVTKWriter(std::string const &id, FloatType unit_conversion)
       : vtk::BlockCellDataWriter<OutputType, 1u>(id),
         m_conversion(unit_conversion) {}

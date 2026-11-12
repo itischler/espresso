@@ -67,26 +67,43 @@ std::array<int, 3> periods(Utils::Vector3i const &grid,
           periodic[2] ? grid[2] : 0};
 }
 
-std::vector<double> uniform_matrix(Box const &box, Utils::Vector3i const &grid,
-                                   std::array<bool, 3> const &periodic) {
+/** Matrix for a permittivity that only depends on the global x index. */
+std::vector<double> x_profile_matrix(Box const &box,
+                                     Utils::Vector3i const &grid,
+                                     std::array<bool, 3> const &periodic,
+                                     std::vector<double> const &eps_x) {
   return assemble(
              box.dims, box.offset, grid, periodic,
-             [](int, int, int) { return 1.; },
+             [&](int x, int, int) {
+               auto const gx = (box.offset[0] + x + grid[0]) % grid[0];
+               return eps_x[static_cast<std::size_t>(gx)];
+             },
              [](int, int, int) { return false; },
              [](int, int, int) { return 0.; })
       .matrix;
 }
 
+std::vector<double> uniform_matrix(Box const &box, Utils::Vector3i const &grid,
+                                   std::array<bool, 3> const &periodic,
+                                   double eps = 1.) {
+  return x_profile_matrix(
+      box, grid, periodic,
+      std::vector<double>(static_cast<std::size_t>(grid[0]), eps));
+}
+
 /** Solve a uniform-charge problem on a grid grounded along x. */
 SolveResult solve_grounded_x(HypreStructSystem &system, Box const &box,
                              Utils::Vector3i const &grid,
-                             std::vector<double> &solution) {
+                             std::vector<double> &solution,
+                             std::vector<double> eps_x = {}) {
+  if (eps_x.empty()) {
+    eps_x.assign(static_cast<std::size_t>(grid[0]), 1.);
+  }
   std::vector<double> rhs(system.n_local_cells(), 1.);
   solution.assign(system.n_local_cells(), 0.);
   auto const result = system.solve(rhs.data(), solution.data());
   auto const ref = multigrid_test::reference_1d(
-      std::vector<double>(static_cast<std::size_t>(grid[0]), 1.),
-      std::vector<double>(static_cast<std::size_t>(grid[0]), 1.));
+      eps_x, std::vector<double>(static_cast<std::size_t>(grid[0]), 1.));
   for (int z = 0; z < box.dims[2]; ++z)
     for (int y = 0; y < box.dims[1]; ++y)
       for (int x = 0; x < box.dims[0]; ++x)
@@ -104,9 +121,9 @@ BOOST_AUTO_TEST_CASE(periodic_eigenmode_odd_sizes) {
   auto const box = make_box(grid);
   auto env = HypreEnvironment::acquire(HypreBackend::host);
   HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
-                           periods(grid, periodic));
+                           periods(grid, periodic), 1e-12, 200);
   auto matrix = uniform_matrix(box, grid, periodic);
-  system.set_matrix(matrix.data(), 1e-12, 200);
+  system.set_matrix(matrix.data());
   auto const n = system.n_local_cells();
   std::vector<double> rhs(n), solution(n, 0.), exact(n);
   auto const k = 2. * std::numbers::pi / grid[0];
@@ -142,9 +159,9 @@ BOOST_AUTO_TEST_CASE(grounded_faces) {
   auto const box = make_box(grid);
   auto env = HypreEnvironment::acquire(HypreBackend::host);
   HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
-                           periods(grid, periodic));
+                           periods(grid, periodic), 1e-12, 200);
   auto matrix = uniform_matrix(box, grid, periodic);
-  system.set_matrix(matrix.data(), 1e-12, 200);
+  system.set_matrix(matrix.data());
   std::vector<double> solution;
   BOOST_CHECK(solve_grounded_x(system, box, grid, solution).converged);
 }
@@ -157,9 +174,9 @@ BOOST_AUTO_TEST_CASE(reinitialization) {
     // the environment is released at the end of each round (HYPRE_Finalize)
     auto env = HypreEnvironment::acquire(HypreBackend::host);
     HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
-                             periods(grid, periodic));
+                             periods(grid, periodic), 1e-12, 200);
     auto matrix = uniform_matrix(box, grid, periodic);
-    system.set_matrix(matrix.data(), 1e-12, 200);
+    system.set_matrix(matrix.data());
     std::vector<double> solution;
     BOOST_CHECK(solve_grounded_x(system, box, grid, solution).converged);
   }
@@ -171,9 +188,9 @@ BOOST_AUTO_TEST_CASE(non_convergence_and_parameter_update) {
   auto const box = make_box(grid);
   auto env = HypreEnvironment::acquire(HypreBackend::host);
   HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
-                           periods(grid, periodic));
+                           periods(grid, periodic), 1e-14, 1);
   auto matrix = uniform_matrix(box, grid, periodic);
-  system.set_matrix(matrix.data(), 1e-14, 1);
+  system.set_matrix(matrix.data());
   std::vector<double> rhs(system.n_local_cells(), 1.);
   std::vector<double> solution(system.n_local_cells(), 0.);
   auto const result = system.solve(rhs.data(), solution.data());
@@ -186,7 +203,81 @@ BOOST_AUTO_TEST_CASE(non_convergence_and_parameter_update) {
   std::vector<double> converged_solution;
   BOOST_CHECK(
       solve_grounded_x(system, box, grid, converged_solution).converged);
+  // the iteration limit can exceed any value used before the setup
+  system.set_max_iterations(5000);
+  BOOST_CHECK(
+      solve_grounded_x(system, box, grid, converged_solution).converged);
   BOOST_CHECK_EQUAL(system.n_setups(), 1);
+}
+
+BOOST_AUTO_TEST_CASE(variable_permittivity_across_ranks) {
+  Utils::Vector3i const grid{8, 4, 4};
+  std::array<bool, 3> const periodic{false, true, true};
+  auto const box = make_box(grid);
+  auto env = HypreEnvironment::acquire(HypreBackend::host);
+  HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
+                           periods(grid, periodic), 1e-12, 200);
+  // the jump sits on the rank boundary when running on 2 ranks
+  std::vector<double> eps_x(static_cast<std::size_t>(grid[0]), 1.);
+  for (std::size_t x = 4; x < eps_x.size(); ++x)
+    eps_x[x] = 4.;
+  auto matrix = x_profile_matrix(box, grid, periodic, eps_x);
+  system.set_matrix(matrix.data());
+  std::vector<double> solution;
+  BOOST_CHECK(solve_grounded_x(system, box, grid, solution, eps_x).converged);
+}
+
+BOOST_AUTO_TEST_CASE(matrix_update) {
+  Utils::Vector3i const grid{8, 4, 4};
+  std::array<bool, 3> const periodic{false, true, true};
+  auto const box = make_box(grid);
+  auto env = HypreEnvironment::acquire(HypreBackend::host);
+  HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
+                           periods(grid, periodic), 1e-12, 200);
+  auto matrix = uniform_matrix(box, grid, periodic, 1.);
+  system.set_matrix(matrix.data());
+  std::vector<double> solution_1;
+  BOOST_CHECK(solve_grounded_x(system, box, grid, solution_1).converged);
+  matrix = uniform_matrix(box, grid, periodic, 2.);
+  system.set_matrix(matrix.data());
+  std::vector<double> solution_2;
+  BOOST_CHECK(solve_grounded_x(
+                  system, box, grid, solution_2,
+                  std::vector<double>(static_cast<std::size_t>(grid[0]), 2.))
+                  .converged);
+  for (std::size_t i = 0; i < solution_1.size(); ++i)
+    BOOST_CHECK_SMALL(solution_2[i] - solution_1[i] / 2., 1e-9);
+  BOOST_CHECK_EQUAL(system.n_setups(), 2);
+}
+
+BOOST_AUTO_TEST_CASE(zero_rhs_and_missing_matrix) {
+  Utils::Vector3i const grid{8, 4, 4};
+  std::array<bool, 3> const periodic{false, true, true};
+  auto const box = make_box(grid);
+  auto env = HypreEnvironment::acquire(HypreBackend::host);
+  HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
+                           periods(grid, periodic), 1e-12, 200);
+  auto const n = system.n_local_cells();
+  std::vector<double> rhs(n, 0.), solution(n, 1.);
+  BOOST_CHECK_THROW(system.solve(rhs.data(), solution.data()),
+                    std::logic_error);
+  auto matrix = uniform_matrix(box, grid, periodic);
+  system.set_matrix(matrix.data());
+  // a previous solve must not leak its statistics into the zero-rhs case
+  std::vector<double> previous;
+  BOOST_CHECK_GT(solve_grounded_x(system, box, grid, previous).iterations, 0);
+  auto const result = system.solve(rhs.data(), solution.data());
+  BOOST_CHECK(result.converged);
+  BOOST_CHECK_EQUAL(result.iterations, 0);
+  BOOST_CHECK_EQUAL(result.relative_residual, 0.);
+  for (auto const v : solution)
+    BOOST_CHECK_EQUAL(v, 0.);
+}
+
+BOOST_AUTO_TEST_CASE(mixing_backends) {
+  auto host = HypreEnvironment::acquire(HypreBackend::host);
+  BOOST_CHECK_THROW(HypreEnvironment::acquire(HypreBackend::device),
+                    std::runtime_error);
 }
 
 BOOST_AUTO_TEST_CASE(error_reporting) {
