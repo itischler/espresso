@@ -789,9 +789,29 @@ if(ESPRESSO_BUILD_WITH_HYPRE)
     set(HYPRE_ENABLE_CUBLAS OFF CACHE BOOL "")
     set(HYPRE_ENABLE_CUSOLVER OFF CACHE BOOL "")
     set(HYPRE_ENABLE_CURAND OFF CACHE BOOL "")
+    # hypre's standalone-build defaults must not leak into the ESPResSo
+    # cache: on a fresh configure it forces CMAKE_INSTALL_PREFIX to its own
+    # source tree, and it caches RPATH settings for its install
+    set(ESPRESSO_HYPRE_SAVED_PREFIX_DEFAULT
+        ${CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT})
+    set(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OFF)
+    set(ESPRESSO_HYPRE_NEW_CACHE_VARS)
+    foreach(
+      var IN
+      ITEMS CMAKE_SKIP_BUILD_RPATH CMAKE_BUILD_WITH_INSTALL_RPATH
+            CMAKE_INSTALL_RPATH_USE_LINK_PATH CMAKE_INSTALL_RPATH)
+      if(NOT DEFINED CACHE{${var}})
+        list(APPEND ESPRESSO_HYPRE_NEW_CACHE_VARS ${var})
+      endif()
+    endforeach()
     set(BUILD_SHARED_LIBS OFF)
     FetchContent_MakeAvailable(hypre)
     set(BUILD_SHARED_LIBS ${ESPRESSO_BUILD_SHARED_LIBS_DEFAULT})
+    foreach(var IN LISTS ESPRESSO_HYPRE_NEW_CACHE_VARS)
+      unset(${var} CACHE)
+    endforeach()
+    set(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT
+        ${ESPRESSO_HYPRE_SAVED_PREFIX_DEFAULT})
   endif()
 endif()
 
