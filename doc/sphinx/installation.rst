@@ -894,6 +894,8 @@ The following options control features from external libraries:
 * ``ESPRESSO_BUILD_WITH_CUDA``: Build with GPU support.
 * ``ESPRESSO_BUILD_WITH_HDF5``: Build with HDF5 support.
 * ``ESPRESSO_BUILD_WITH_FFTW``: Build with FFTW support.
+* ``ESPRESSO_BUILD_WITH_HYPRE``: Build with hypre support (iterative EK
+  Poisson solver :class:`~espressomd.electrokinetics.EKMultigrid`).
 * ``ESPRESSO_BUILD_WITH_SCAFACOS``: Build with ScaFaCoS support.
 * ``ESPRESSO_BUILD_WITH_GSL``: Build with GSL support.
 * ``ESPRESSO_BUILD_WITH_STOKESIAN_DYNAMICS`` Build with Stokesian Dynamics support.

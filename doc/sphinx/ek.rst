@@ -184,6 +184,54 @@ To detach an EK system, use the following syntax::
 
     system.ekcontainer = None
 
+.. _EK Poisson solvers:
+
+Poisson solvers
+^^^^^^^^^^^^^^^
+
+Three Poisson solvers are available:
+
+* :class:`~espressomd.electrokinetics.EKNone` doesn't solve Poisson's
+  equation; the potential is set by the user.
+* :class:`~espressomd.electrokinetics.EKFFT` solves Poisson's equation with
+  FFTs (feature ``WALBERLA_FFT``). It requires a fully periodic box and a
+  uniform permittivity.
+* :class:`~espressomd.electrokinetics.EKMultigrid` solves
+  :math:`-\nabla \cdot (\varepsilon \nabla \phi) = \rho` iteratively with
+  conjugate gradients preconditioned by geometric multigrid, provided by
+  hypre (feature ``WALBERLA_HYPRE``). It only needs nearest-neighbor
+  communication and therefore scales to large numbers of MPI ranks. It
+  supports non-periodic box axes, fixed-potential nodes and a local
+  permittivity::
+
+      ek_solver = espressomd.electrokinetics.EKMultigrid(
+          lattice=lattice, tau=system.time_step, permittivity=1.,
+          periodicity=(True, True, False), tolerance=1e-8,
+          max_iterations=200)
+      # dielectric slab
+      ek_solver[:, :, 4:8].permittivity = 2.5
+      # electrode at the bottom of the box
+      ek_solver[:, :, 0].potential_boundary = \
+          espressomd.electrokinetics.PotentialBoundary(1.)
+
+  Both box faces of a non-periodic axis are grounded (:math:`\phi = 0`
+  half a lattice constant beyond the outermost nodes); other potentials are
+  imposed with :class:`~espressomd.electrokinetics.PotentialBoundary` nodes,
+  node-wise, slice-wise or from a shape with
+  :meth:`~espressomd.electrokinetics.EKMultigrid.add_boundary_from_shape`.
+  EK species should have flux boundaries at non-periodic box faces.
+  On a fully periodic box without fixed-potential nodes, a neutralizing
+  background is added and the potential has zero mean, as with ``EKFFT``.
+  The previous potential is used as the initial guess, so the solver usually
+  needs only a few iterations per time step; the number of iterations and
+  the final relative residual of the last solve are available as
+  ``n_iterations`` and ``residual``. A warning is emitted when the tolerance
+  is not reached within ``max_iterations``.
+  Changing the permittivity or the set of fixed-potential nodes triggers a
+  new multigrid setup at the next time step; changing only the value of
+  existing fixed-potential nodes does not.
+  CPU and GPU instances of ``EKMultigrid`` cannot coexist in one simulation.
+
 .. _Diffusive species:
 
 Diffusive species
