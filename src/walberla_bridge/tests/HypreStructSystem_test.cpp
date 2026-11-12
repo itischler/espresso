@@ -153,6 +153,32 @@ BOOST_AUTO_TEST_CASE(periodic_eigenmode_odd_sizes) {
   BOOST_CHECK_EQUAL(system.n_setups(), 1);
 }
 
+BOOST_AUTO_TEST_CASE(thin_periodic_slab) {
+  // PFMG coarsens periodic axes down to period 1 (or to an odd period);
+  // the smoother must stay a fixed symmetric operator there for PCG to work
+  std::array<bool, 3> const periodic{true, true, false};
+  for (auto const &grid : {Utils::Vector3i{4, 4, 16}, Utils::Vector3i{2, 2, 16}}) {
+    auto const box = make_box(grid);
+    auto env = HypreEnvironment::acquire(HypreBackend::host);
+    HypreStructSystem system(env, MPI_COMM_WORLD, box.ilower, box.iupper,
+                             periods(grid, periodic), 1e-10, 100);
+    auto matrix = uniform_matrix(box, grid, periodic);
+    system.set_matrix(matrix.data());
+    std::vector<double> rhs(system.n_local_cells()),
+        solution(system.n_local_cells(), 0.);
+    for (int z = 0; z < box.dims[2]; ++z)
+      for (int y = 0; y < box.dims[1]; ++y)
+        for (int x = 0; x < box.dims[0]; ++x) {
+          auto const gx = box.offset[0] + x;
+          auto const g = (gx * grid[1] + y) * grid[2] + z;
+          rhs[linear_index(x, y, z, box.dims)] = std::sin(1.3 * g + 0.7);
+        }
+    auto const result = system.solve(rhs.data(), solution.data());
+    BOOST_CHECK(result.converged);
+    BOOST_CHECK_LT(result.iterations, 40);
+  }
+}
+
 BOOST_AUTO_TEST_CASE(grounded_faces) {
   Utils::Vector3i const grid{8, 4, 4};
   std::array<bool, 3> const periodic{false, true, true};

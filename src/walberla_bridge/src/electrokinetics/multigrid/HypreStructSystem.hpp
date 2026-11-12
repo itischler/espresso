@@ -43,10 +43,13 @@ static_assert(std::is_same_v<HYPRE_Int, int> and
               "hypre must be built without HYPRE_BIGINT and HYPRE_SINGLE");
 
 /**
- * @brief PFMG smoother: 2 = symmetric red/black Gauss-Seidel.
- * Verified on host and device in the hypre spike (plan Task 2).
+ * @brief PFMG smoother: 1 = weighted Jacobi.
+ * Red/black Gauss-Seidel (2, 3) is not a fixed symmetric operator on
+ * coarse levels where PFMG has coarsened a periodic dimension to period 1
+ * or to an odd period (it reads stale same-colour values), which stalls PCG
+ * on thin periodic domains such as 4x4x16 periodic in x and y.
  */
-inline constexpr int pfmg_relax_type = 2;
+inline constexpr int pfmg_relax_type = 1;
 
 struct SolveResult {
   int iterations;

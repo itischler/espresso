@@ -230,6 +230,9 @@ Three Poisson solvers are available:
   Changing the permittivity or the set of fixed-potential nodes triggers a
   new multigrid setup at the next time step; changing only the value of
   existing fixed-potential nodes does not.
+  The multigrid preconditioner coarsens best when the extents of periodic
+  axes are divisible by a large power of two; an odd number of nodes along a
+  periodic axis prevents coarsening and increases the number of iterations.
   CPU and GPU instances of ``EKMultigrid`` cannot coexist in one simulation.
 
 .. _Diffusive species:
