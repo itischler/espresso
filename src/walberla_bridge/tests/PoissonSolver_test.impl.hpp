@@ -96,6 +96,8 @@ template <lbmpy::Arch Architecture = lbmpy::Arch::CPU> struct Factory {
 template <> struct Factory<lbmpy::Arch::GPU> {
   static auto constexpr new_ek_species = walberla::new_ek_walberla_gpu;
   static auto constexpr new_ek_solver = walberla::new_ek_poisson_fft_cuda;
+  static auto constexpr new_ek_solver_multigrid =
+      walberla::new_ek_poisson_multigrid_cuda;
 };
 #endif
 
@@ -283,6 +285,14 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(ek_poisson_solver_fft_cuda, FT, test_types) {
 #if defined(HAS_HEFFTE) and defined(WALBERLA_BUILD_WITH_CUDA) and              \
     defined(__CUDACC__) and defined(ESPRESSO_TEST_BUILD_FOR_GPU)
   Fixture<FT, lbmpy::Arch::GPU>().runTest();
+#endif
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ek_poisson_solver_multigrid_cuda, FT,
+                              test_types) {
+#if defined(HAS_HYPRE) and defined(WALBERLA_BUILD_WITH_CUDA) and              \
+    defined(__CUDACC__) and defined(ESPRESSO_TEST_BUILD_FOR_GPU)
+  Fixture<FT, lbmpy::Arch::GPU, true>().runTest();
 #endif
 }
 

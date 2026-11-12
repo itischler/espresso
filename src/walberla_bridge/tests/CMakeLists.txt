@@ -71,6 +71,13 @@ if(ESPRESSO_BUILD_WITH_HYPRE)
   espresso_add_test(SRC PoissonSolverMultigrid_test.cpp DEPENDS Boost::mpi
                     NUM_PROC 2)
   espresso_add_hypre_includes(PoissonSolverMultigrid_test)
+  if(ESPRESSO_BUILD_WITH_CUDA AND WALBERLA_BUILD_WITH_CUDA)
+    espresso_add_test(SRC PoissonSolverMultigrid_test_cuda.cu DEPENDS
+                      Boost::mpi CUDA::cudart NUM_PROC 2)
+    espresso_add_hypre_includes(PoissonSolverMultigrid_test_cuda)
+    target_compile_definitions(PoissonSolverMultigrid_test_cuda
+                               PRIVATE ESPRESSO_TEST_BUILD_FOR_GPU)
+  endif()
 endif()
 espresso_add_test(SRC LatticeWalberla_unit_tests.cpp DEPENDS Boost::mpi
                   NUM_PROC 2)

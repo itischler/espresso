@@ -45,4 +45,7 @@ endif()
 if(ESPRESSO_BUILD_WITH_HYPRE)
   target_sources(espresso_walberla PRIVATE multigrid/HypreEnvironment.cpp
                                            ek_poisson_multigrid_init.cpp)
+  if(ESPRESSO_BUILD_WITH_CUDA)
+    target_sources(espresso_walberla PRIVATE ek_poisson_multigrid_init_cuda.cu)
+  endif()
 endif()
