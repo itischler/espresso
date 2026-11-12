@@ -265,6 +265,11 @@ class EKMultigrid(ScriptInterfaceHelper):
         _check_lattice_blocks(self.__class__.__name__, kwargs)
         super().__init__(*args, **kwargs)
 
+    def __reduce__(self):
+        raise NotImplementedError(
+            "Cannot serialize EKMultigrid: the permittivity and potential "
+            "boundary fields are not checkpointed")
+
     def __getitem__(self, key):
         if isinstance(key, (tuple, list, np.ndarray)) and len(key) == 3:
             if any(isinstance(item, slice) for item in key):
@@ -476,7 +481,7 @@ class EKPoissonSolverSlice(ScriptInterfaceHelper):
 
     @permittivity.setter
     def permittivity(self, values):
-        if np.any(np.asarray(values, dtype=float) <= 0.):
+        if not np.all(np.asarray(values, dtype=float) > 0.):
             raise ValueError("Parameter 'permittivity' must be > 0")
         self._setter("permittivity", values)
 
@@ -1332,7 +1337,7 @@ class EKContainer(ScriptObjectList):
     ----------
     tau : :obj:`float`
         EK time step, must be an integer multiple of the MD time step.
-    solver : :obj:`~espressomd.electrokinetics.EKNone` or :obj:`~espressomd.electrokinetics.EKFFT`
+    solver : :obj:`~espressomd.electrokinetics.EKNone`, :obj:`~espressomd.electrokinetics.EKFFT` or :obj:`~espressomd.electrokinetics.EKMultigrid`
         Solver defining the treatment of the electrostatic Poisson-equation.
 
     Methods

@@ -295,6 +295,8 @@ public:
     }
     pack_rhs_and_initial_guess();
     if (m_singular) {
+      /* keep the warm start consistent with the pinned gauge cell */
+      subtract_gauge_value();
       subtract_mean(m_rhs);
       if (m_owns_gauge_cell) {
         zero_gauge_cell_rhs();
@@ -829,6 +831,37 @@ private:
 #if defined(__CUDACC__)
       multigrid::check_cuda(cudaMemset(m_rhs.data(), 0, sizeof(double)),
                             "cudaMemset");
+#endif
+    }
+  }
+
+  /**
+   * Shift the initial guess so that the gauge cell, which is pinned to 0,
+   * is consistent with it; the previous potential has zero mean instead.
+   */
+  void subtract_gauge_value() {
+    double local = 0.;
+    if (m_owns_gauge_cell) {
+      if constexpr (is_cpu) {
+        local = m_solution[0];
+      } else {
+#if defined(__CUDACC__)
+        multigrid::check_cuda(cudaMemcpy(&local, m_solution.data(),
+                                         sizeof(double),
+                                         cudaMemcpyDeviceToHost),
+                              "cudaMemcpy");
+#endif
+      }
+    }
+    double global = 0.;
+    MPI_Allreduce(&local, &global, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    if constexpr (is_cpu) {
+      for (auto &v : m_solution) {
+        v -= global;
+      }
+    } else {
+#if defined(__CUDACC__)
+      multigrid::add_constant(m_solution, -global);
 #endif
     }
   }

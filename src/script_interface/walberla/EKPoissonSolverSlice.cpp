@@ -95,6 +95,13 @@ Variant EKPoissonSolverSlice::do_call_method(std::string const &name,
   }
   if (name == "set_permittivity") {
     context()->parallel_try_catch([&]() {
+      auto const values =
+          EKFieldSerializer::deserialize<double>(params.at("values"));
+      for (auto const value : values) {
+        if (not(value > 0.)) {
+          throw std::domain_error("Parameter 'permittivity' must be > 0");
+        }
+      }
       call(&LatticeModel::set_slice_permittivity, {1}, m_conv_permittivity);
     });
     return {};

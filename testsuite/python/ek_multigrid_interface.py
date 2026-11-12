@@ -17,6 +17,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import gc
+import pickle
 import unittest as ut
 import unittest_decorators as utx
 import numpy as np
@@ -89,6 +90,11 @@ class EKMultigridInterface(ut.TestCase):
         with self.assertRaisesRegex(ValueError, "Parameter 'permittivity' must be > 0"):
             solver.permittivity = -2.
 
+    def test_checkpointing_unsupported(self):
+        solver = self.make_solver()
+        with self.assertRaisesRegex(NotImplementedError, "Cannot serialize EKMultigrid"):
+            pickle.dumps(solver)
+
     def test_precision_mismatch(self):
         solver = self.make_solver(single_precision=True)
         species = espressomd.electrokinetics.EKSpecies(
@@ -145,6 +151,8 @@ class EKMultigridInterface(ut.TestCase):
             np.copy(solver[:, :, 1].permittivity), 0.5, atol=1e-12)
         with self.assertRaisesRegex(ValueError, "Parameter 'permittivity' must be > 0"):
             layer.permittivity = np.zeros((6, 6, 1))
+        with self.assertRaisesRegex(ValueError, "Parameter 'permittivity' must be > 0"):
+            layer.permittivity = np.full((6, 6, 1), np.nan)
         boundaries = np.full((6, 6, 1), None, dtype=object)
         for i in range(6):
             boundaries[i, 0, 0] = espressomd.electrokinetics.PotentialBoundary(float(i))
