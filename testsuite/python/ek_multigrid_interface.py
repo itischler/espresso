@@ -181,7 +181,7 @@ class EKMultigridInterface(ut.TestCase):
             lattice=self.lattice, tau=self.tau, permittivity=0.5)
         with self.assertRaisesRegex(RuntimeError, "Local permittivity is not supported by this Poisson solver"):
             solver[0, 0, 0].permittivity
-        with self.assertRaisesRegex(RuntimeError, "Potential boundaries is not supported by this Poisson solver"):
+        with self.assertRaisesRegex(RuntimeError, "Fixed-potential boundary access is not supported by this Poisson solver"):
             solver[0, 0, 0].potential_boundary = espressomd.electrokinetics.PotentialBoundary(1.)
 
 

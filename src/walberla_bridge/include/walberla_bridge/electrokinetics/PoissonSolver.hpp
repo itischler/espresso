@@ -109,40 +109,40 @@ public:
   /**@{*/
   [[nodiscard]] virtual std::optional<bool>
   get_node_is_boundary(Utils::Vector3i const &, bool = false) const {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   [[nodiscard]] virtual std::optional<double>
   get_node_potential_at_boundary(Utils::Vector3i const &, bool = false) const {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   virtual bool set_node_potential_boundary(Utils::Vector3i const &, double) {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   virtual bool remove_node_from_potential_boundary(Utils::Vector3i const &) {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   [[nodiscard]] virtual std::vector<bool>
   get_slice_is_boundary(Utils::Vector3i const &,
                         Utils::Vector3i const &) const {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   [[nodiscard]] virtual std::vector<std::optional<double>>
   get_slice_potential_at_boundary(Utils::Vector3i const &,
                                   Utils::Vector3i const &) const {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   virtual void
   set_slice_potential_boundary(Utils::Vector3i const &,
                                Utils::Vector3i const &,
                                std::vector<std::optional<double>> const &) {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   virtual void clear_potential_boundaries() {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   virtual void update_potential_boundary_from_shape(std::vector<int> const &,
                                                     std::vector<double> const &) {
-    throw_unsupported("Potential boundaries");
+    throw_unsupported("Fixed-potential boundary access");
   }
   /**@}*/
 
