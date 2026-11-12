@@ -17,6 +17,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
+import gc
 import itertools
 import numpy as np
 import unittest as ut
@@ -26,8 +27,7 @@ import espressomd
 import espressomd.electrokinetics
 
 
-@utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_FFT"])
-class FFTPotential:
+class PeriodicPotential:
     BOX_L = [22.92, 28.65, 34.38]
     AGRID = 2.865
     TAU = 5.943635
@@ -38,6 +38,7 @@ class FFTPotential:
 
     def tearDown(self):
         self.system.ekcontainer = None
+        gc.collect()
 
     def test_potential(self):
         eps0 = 0.09135
@@ -63,8 +64,9 @@ class FFTPotential:
             advection=False, ext_efield=external_electric_field,
             tau=self.TAU, **self.lattice_params)
 
-        eksolver = espressomd.electrokinetics.EKFFT(
-            lattice=lattice, permittivity=eps0 * epsR, tau=self.TAU, **self.lattice_params)
+        eksolver = getattr(espressomd.electrokinetics, self.solver_name)(
+            lattice=lattice, permittivity=eps0 * epsR, tau=self.TAU,
+            **self.lattice_params, **self.solver_params)
 
         self.system.ekcontainer = espressomd.electrokinetics.EKContainer(
             tau=self.TAU, solver=eksolver)
@@ -115,29 +117,74 @@ class FFTPotential:
 
 
 @utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_FFT"])
-class EKTestWalberla(FFTPotential, ut.TestCase):
+class EKTestWalberla(PeriodicPotential, ut.TestCase):
+    solver_name = "EKFFT"
+    solver_params = {}
     lattice_params = {"single_precision": False, "gpu": False}
     atol = 5e-12
 
 
 @utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_FFT"])
-class EKTestWalberlaSinglePrecision(FFTPotential, ut.TestCase):
+class EKTestWalberlaSinglePrecision(PeriodicPotential, ut.TestCase):
+    solver_name = "EKFFT"
+    solver_params = {}
     lattice_params = {"single_precision": True, "gpu": False}
     atol = 5e-7
 
 
 @utx.skipIfMissingGPU()
 @utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_FFT", "CUDA"])
-class EKTestWalberlaGPU(FFTPotential, ut.TestCase):
+class EKTestWalberlaGPU(PeriodicPotential, ut.TestCase):
+    solver_name = "EKFFT"
+    solver_params = {}
     lattice_params = {"single_precision": False, "gpu": True}
     atol = 5e-12
 
 
 @utx.skipIfMissingGPU()
 @utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_FFT", "CUDA"])
-class EKTestWalberlaSinglePrecisionGPU(FFTPotential, ut.TestCase):
+class EKTestWalberlaSinglePrecisionGPU(PeriodicPotential, ut.TestCase):
+    solver_name = "EKFFT"
+    solver_params = {}
     lattice_params = {"single_precision": True, "gpu": True}
     atol = 4e-7
+
+
+MG_PARAMS = {"tolerance": 1e-12, "max_iterations": 500}
+
+
+@utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_HYPRE"])
+class EKTestMultigrid(PeriodicPotential, ut.TestCase):
+    solver_name = "EKMultigrid"
+    solver_params = MG_PARAMS
+    lattice_params = {"single_precision": False, "gpu": False}
+    atol = 1e-9
+
+
+@utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_HYPRE"])
+class EKTestMultigridSinglePrecision(PeriodicPotential, ut.TestCase):
+    solver_name = "EKMultigrid"
+    solver_params = MG_PARAMS
+    lattice_params = {"single_precision": True, "gpu": False}
+    atol = 5e-6
+
+
+@utx.skipIfMissingGPU()
+@utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_HYPRE", "CUDA"])
+class EKTestMultigridGPU(PeriodicPotential, ut.TestCase):
+    solver_name = "EKMultigrid"
+    solver_params = MG_PARAMS
+    lattice_params = {"single_precision": False, "gpu": True}
+    atol = 1e-9
+
+
+@utx.skipIfMissingGPU()
+@utx.skipIfMissingFeatures(["WALBERLA", "WALBERLA_HYPRE", "CUDA"])
+class EKTestMultigridSinglePrecisionGPU(PeriodicPotential, ut.TestCase):
+    solver_name = "EKMultigrid"
+    solver_params = MG_PARAMS
+    lattice_params = {"single_precision": True, "gpu": True}
+    atol = 5e-6
 
 
 if __name__ == "__main__":
