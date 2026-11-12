@@ -52,9 +52,14 @@ class EKPoissonSolver
 protected:
   double m_tau;
   double m_conv_potential;
+  double m_conv_permittivity{1.};
 
   void set_potential_conversion(double agrid, double tau) {
     m_conv_potential = Utils::int_pow<2>(tau) / Utils::int_pow<2>(agrid);
+  }
+
+  void set_permittivity_conversion(double agrid, double tau) {
+    m_conv_permittivity = Utils::int_pow<3>(agrid) / Utils::int_pow<2>(tau);
   }
 
 public:
@@ -63,6 +68,10 @@ public:
 
   [[nodiscard]] auto get_conversion_factor_potential() const noexcept {
     return m_conv_potential;
+  }
+
+  [[nodiscard]] auto get_conversion_factor_permittivity() const noexcept {
+    return m_conv_permittivity;
   }
 
   ::LatticeModel::units_map

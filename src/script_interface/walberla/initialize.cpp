@@ -29,6 +29,7 @@
 
 #include "EKContainer.hpp"
 #include "EKFFT.hpp"
+#include "EKMultigrid.hpp"
 #include "EKNone.hpp"
 #include "EKPoissonSolverNode.hpp"
 #include "EKPoissonSolverSlice.hpp"
@@ -69,6 +70,9 @@ void initialize(Utils::Factory<ObjectHandle> *om) {
 #ifdef ESPRESSO_WALBERLA_FFT
   om->register_new<EKFFT>("walberla::EKFFT");
 #endif // WALBERLA_FFT
+#ifdef ESPRESSO_WALBERLA_HYPRE
+  om->register_new<EKMultigrid>("walberla::EKMultigrid");
+#endif // WALBERLA_HYPRE
   om->register_new<EKNone>("walberla::EKNone");
   om->register_new<EKPoissonSolverNode>("walberla::EKPoissonSolverNode");
   om->register_new<EKPoissonSolverSlice>("walberla::EKPoissonSolverSlice");
@@ -83,7 +87,7 @@ void initialize(Utils::Factory<ObjectHandle> *om) {
 }
 
 std::unordered_map<std::string, int> const EKPoissonVTKHandle::obs_map = {
-#ifdef ESPRESSO_WALBERLA_FFT
+#if defined(ESPRESSO_WALBERLA_FFT) or defined(ESPRESSO_WALBERLA_HYPRE)
     {"potential", static_cast<int>(EKPoissonOutputVTK::potential)},
 #endif
 };

@@ -185,6 +185,130 @@ class EKNone(ScriptInterfaceHelper, espressomd.detail.walberla.LatticeModel):
 
 
 @script_interface_register
+class EKMultigrid(ScriptInterfaceHelper):
+    """
+    An iterative Poisson solver (conjugate gradients with geometric multigrid
+    preconditioning, provided by hypre). It scales to many MPI ranks and
+    supports non-periodic box axes, fixed-potential nodes and a local
+    permittivity.
+
+    Parameters
+    ----------
+    lattice : :obj:`espressomd.lb.Lattice <espressomd.detail.walberla.Lattice>`
+        Lattice object.
+    permittivity : :obj:`float`
+        Permittivity :math:`\\epsilon_0 \\epsilon_{\\mathrm{r}}` assigned to
+        all nodes. Local values can be set node-wise or slice-wise.
+    tau : :obj:`float`
+        EK time step, must be an integer multiple of the MD time step.
+    periodicity : (3,) array_like of :obj:`bool`, optional
+        Periodicity of each axis (default: all periodic). Both box faces of
+        a non-periodic axis are grounded (:math:`\\phi = 0` half a lattice
+        constant beyond the outermost nodes). Other potentials are applied
+        with :class:`PotentialBoundary` nodes.
+    tolerance : :obj:`float`, optional
+        Relative residual tolerance of the iterative solver (default: 1e-8).
+    max_iterations : :obj:`int`, optional
+        Maximal number of iterations per solve (default: 200). A warning is
+        emitted when the tolerance is not reached.
+    gpu : :obj:`bool`, optional
+        Use GPU implementation.
+    single_precision : :obj:`bool`, optional
+        Store the potential in single precision. The solver itself always
+        runs in double precision.
+
+    Methods
+    -------
+    add_boundary_from_shape()
+        Pin all nodes inside a shape to a fixed potential.
+
+        Parameters
+        ----------
+        shape : :obj:`espressomd.shapes.Shape`
+            Shape to rasterize.
+        value : :class:`PotentialBoundary`
+            Fixed potential.
+
+    clear_boundaries()
+        Release all fixed-potential nodes.
+
+    add_vtk_writer()
+        Attach a VTK writer.
+
+        Parameters
+        ----------
+        vtk : :class:`espressomd.electrokinetics.VTKOutput`
+            VTK writer.
+
+    remove_vtk_writer()
+        Detach a VTK writer.
+
+        Parameters
+        ----------
+        vtk : :class:`espressomd.electrokinetics.VTKOutput`
+            VTK writer.
+
+    clear_vtk_writers()
+        Detach all VTK writers.
+    """
+    _so_name = "walberla::EKMultigrid"
+    _so_features = ("WALBERLA_HYPRE",)
+    _so_creation_policy = "GLOBAL"
+    _so_bind_methods = (
+        "add_vtk_writer",
+        "remove_vtk_writer",
+        "clear_vtk_writers",
+        "clear_boundaries",
+    )
+
+    def __init__(self, *args, **kwargs):
+        _check_lattice_blocks(self.__class__.__name__, kwargs)
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, key):
+        if isinstance(key, (tuple, list, np.ndarray)) and len(key) == 3:
+            if any(isinstance(item, slice) for item in key):
+                return EKPoissonSolverSlice(
+                    parent_sip=self, slice_range=key)
+            else:
+                return EKPoissonSolverNode(
+                    parent_sip=self, index=np.array(key))
+
+        raise TypeError(
+            f"{key} is not a valid index. Should be a point on the "
+            "nodegrid e.g. ek[0,0,0], or a slice, e.g. ek[:,0,0]")
+
+    def add_boundary_from_shape(self, shape, value):
+        utils.check_type_or_throw_except(
+            shape, 1, espressomd.shapes.Shape, "expected an espressomd.shapes.Shape")
+        if not isinstance(value, PotentialBoundary):
+            raise TypeError(
+                "Parameter 'value' must be an instance of PotentialBoundary")
+        mask = self.lattice.get_shape_bitmask(shape=shape).astype(int)
+        self.call_method(
+            "update_potential_boundary_from_shape",
+            raster=array_variant(mask.flatten()),
+            values=array_variant(np.array([value.potential], dtype=float)))
+
+
+class PotentialBoundary:
+    """
+    Hold the potential of a fixed-potential node.
+
+    Parameters
+    ----------
+    potential : :obj:`float`
+        Imposed electrostatic potential.
+
+    """
+
+    def __init__(self, potential):
+        utils.check_type_or_throw_except(
+            potential, 1, float, "PotentialBoundary potential must be one float")
+        self.potential = potential
+
+
+@script_interface_register
 class EKPoissonSolverNode(ScriptInterfaceHelper):
     """Node of an EK Poisson grid."""
     _so_name = "walberla::EKPoissonSolverNode"

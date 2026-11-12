@@ -50,7 +50,6 @@ namespace ScriptInterface::walberla {
 class EKFFT : public EKPoissonSolver {
 protected:
   std::unique_ptr<ResourceManager> m_resources_lock;
-  double m_conv_permittivity;
   bool m_gpu;
   bool m_single_precision;
 
@@ -60,7 +59,7 @@ protected:
     auto const agrid = get_value<double>(m_lattice->get_parameter("agrid"));
     auto const tau = get_value<double>(args, "tau");
     m_tau = tau;
-    m_conv_permittivity = Utils::int_pow<3>(agrid) / Utils::int_pow<2>(tau);
+    set_permittivity_conversion(agrid, tau);
     set_potential_conversion(agrid, tau);
     auto const permittivity =
         get_value<double>(args, "permittivity") * m_conv_permittivity;

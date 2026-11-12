@@ -24,6 +24,7 @@
 #ifdef ESPRESSO_WALBERLA
 
 #include "EKFFT.hpp"
+#include "EKMultigrid.hpp"
 #include "EKNone.hpp"
 #include "EKReactions.hpp"
 #include "EKSpecies.hpp"
@@ -56,6 +57,9 @@ class EKContainer : public ObjectList<EKSpecies, EK::Container> {
   std::variant<
 #ifdef ESPRESSO_WALBERLA_FFT
       std::shared_ptr<EKFFT>,
+#endif
+#ifdef ESPRESSO_WALBERLA_HYPRE
+      std::shared_ptr<EKMultigrid>,
 #endif
       std::shared_ptr<EKNone>>
       m_poisson_solver;
@@ -147,6 +151,11 @@ class EKContainer : public ObjectList<EKSpecies, EK::Container> {
       solver = std::move(ptr);
     }
 #endif // ESPRESSO_WALBERLA_FFT
+#ifdef ESPRESSO_WALBERLA_HYPRE
+    else if (auto ptr = std::dynamic_pointer_cast<EKMultigrid>(so_ptr)) {
+      solver = std::move(ptr);
+    }
+#endif // ESPRESSO_WALBERLA_HYPRE
     if (not solver.has_value()) {
       context()->parallel_try_catch([]() {
         throw std::invalid_argument("EK solver is of the wrong type");
