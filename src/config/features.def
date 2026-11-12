@@ -41,6 +41,7 @@ ELECTROSTATICS
 P3M                             equals ELECTROSTATICS and FFTW
 MMM1D                           equals ELECTROSTATICS and GSL
 WALBERLA_FFT                    equals WALBERLA and FFTW
+WALBERLA_HYPRE                  equals WALBERLA and HYPRE
 
 /* Magnetostatics */
 DIPOLES                         implies ROTATION
@@ -94,6 +95,7 @@ ADDITIONAL_CHECKS
 # All these switches must also be present in cmake/espresso_cmake_config.cmakein
 CUDA external
 FFTW external
+HYPRE external
 HDF5 external
 SCAFACOS external
 GSL external

@@ -101,6 +101,8 @@ endif()
 option(ESPRESSO_BUILD_WITH_PYTHON "Build with Python bindings" ON)
 option(ESPRESSO_BUILD_WITH_GSL "Build with GSL support" OFF)
 option(ESPRESSO_BUILD_WITH_FFTW "Build with FFTW support" ON)
+option(ESPRESSO_BUILD_WITH_HYPRE
+       "Build with hypre support (iterative EK Poisson solver)" OFF)
 option(ESPRESSO_BUILD_WITH_KOKKOS_FFT
        "Use kokkos-fft for the single-rank P3M reciprocal-space FFT" ON)
 option(ESPRESSO_BUILD_WITH_CUDA "Build with GPU support" OFF)
@@ -751,6 +753,40 @@ if(ESPRESSO_BUILD_WITH_FFTW)
     target_link_libraries(Heffte::Heffte INTERFACE Heffte)
     set_property(TARGET Heffte PROPERTY INSTALL_RPATH "")
     install(TARGETS Heffte LIBRARY DESTINATION "${ESPRESSO_INSTALL_LIBDIR}")
+  endif()
+endif()
+
+if(ESPRESSO_BUILD_WITH_HYPRE)
+  if(NOT ESPRESSO_BUILD_WITH_WALBERLA)
+    message(
+      FATAL_ERROR
+        "ESPRESSO_BUILD_WITH_HYPRE requires ESPRESSO_BUILD_WITH_WALBERLA=ON")
+  endif()
+  if(NOT EXISTS ${FETCHCONTENT_BASE_DIR}/hypre-src)
+    find_package(HYPRE 3.2.1 QUIET)
+  endif()
+  if(NOT DEFINED HYPRE_FOUND OR NOT ${HYPRE_FOUND})
+    # cmake-format: off
+    FetchContent_Declare(
+      hypre
+      GIT_REPOSITORY https://github.com/hypre-space/hypre.git
+      GIT_TAG        v3.2.1
+      GIT_SHALLOW    TRUE
+      SOURCE_SUBDIR  src
+      OVERRIDE_FIND_PACKAGE
+      SYSTEM
+    )
+    # cmake-format: on
+    set(HYPRE_ENABLE_MPI ON CACHE BOOL "")
+    set(HYPRE_ENABLE_FPE_TRAP OFF CACHE BOOL "")
+    set(HYPRE_ENABLE_PRINT_ERRORS OFF CACHE BOOL "")
+    set(HYPRE_BUILD_EXAMPLES OFF CACHE BOOL "")
+    set(HYPRE_BUILD_TESTS OFF CACHE BOOL "")
+    set(HYPRE_ENABLE_CUDA ${ESPRESSO_BUILD_WITH_CUDA} CACHE BOOL "")
+    set(HYPRE_ENABLE_UMPIRE OFF CACHE BOOL "")
+    set(BUILD_SHARED_LIBS OFF)
+    FetchContent_MakeAvailable(hypre)
+    set(BUILD_SHARED_LIBS ${ESPRESSO_BUILD_SHARED_LIBS_DEFAULT})
   endif()
 endif()
 
