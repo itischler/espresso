@@ -43,5 +43,6 @@ if(ESPRESSO_BUILD_WITH_FFTW)
   endif()
 endif()
 if(ESPRESSO_BUILD_WITH_HYPRE)
-  target_sources(espresso_walberla PRIVATE multigrid/HypreEnvironment.cpp)
+  target_sources(espresso_walberla PRIVATE multigrid/HypreEnvironment.cpp
+                                           ek_poisson_multigrid_init.cpp)
 endif()

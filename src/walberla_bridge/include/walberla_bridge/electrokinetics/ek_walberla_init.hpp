@@ -23,6 +23,7 @@
 
 #include <walberla_bridge/LatticeWalberla.hpp>
 #include <walberla_bridge/electrokinetics/PoissonSolver.hpp>
+#include <walberla_bridge/electrokinetics/PoissonSolverMultigridBase.hpp>
 #include <walberla_bridge/electrokinetics/reactions/EKReactionBase.hpp>
 #include <walberla_bridge/electrokinetics/reactions/EKReactionBaseIndexed.hpp>
 
@@ -81,5 +82,17 @@ new_ek_poisson_fft(std::shared_ptr<LatticeWalberla> const &lattice,
 std::shared_ptr<walberla::PoissonSolver>
 new_ek_poisson_fft_cuda(std::shared_ptr<LatticeWalberla> const &lattice,
                         double permittivity, bool single_precision);
+
+std::shared_ptr<walberla::PoissonSolverMultigridBase> new_ek_poisson_multigrid(
+    std::shared_ptr<LatticeWalberla> const &lattice, double permittivity,
+    Utils::Vector<bool, 3> const &periodicity, double tolerance,
+    int max_iterations, bool single_precision);
+
+std::shared_ptr<walberla::PoissonSolverMultigridBase>
+new_ek_poisson_multigrid_cuda(std::shared_ptr<LatticeWalberla> const &lattice,
+                              double permittivity,
+                              Utils::Vector<bool, 3> const &periodicity,
+                              double tolerance, int max_iterations,
+                              bool single_precision);
 
 } // namespace walberla

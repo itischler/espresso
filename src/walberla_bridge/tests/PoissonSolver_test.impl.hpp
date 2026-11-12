@@ -40,6 +40,10 @@
 #define HAS_HEFFTE
 #endif
 
+#if __has_include(<HYPRE_struct_ls.h>)
+#define HAS_HYPRE
+#endif
+
 #if defined(WALBERLA_BUILD_WITH_CUDA) and defined(ESPRESSO_TEST_BUILD_FOR_GPU)
 #include <cuda_runtime_api.h>
 #endif
@@ -84,6 +88,8 @@ boost::test_tools::assertion_result has_gpu(boost::unit_test::test_unit_id) {
 template <lbmpy::Arch Architecture = lbmpy::Arch::CPU> struct Factory {
   static auto constexpr new_ek_species = walberla::new_ek_walberla_cpu;
   static auto constexpr new_ek_solver = walberla::new_ek_poisson_fft;
+  static auto constexpr new_ek_solver_multigrid =
+      walberla::new_ek_poisson_multigrid;
 };
 
 #if defined(WALBERLA_BUILD_WITH_CUDA) and defined(ESPRESSO_TEST_BUILD_FOR_GPU)
@@ -93,7 +99,20 @@ template <> struct Factory<lbmpy::Arch::GPU> {
 };
 #endif
 
-template <typename FloatType, lbmpy::Arch Architecture> struct Fixture {
+template <typename FloatType, lbmpy::Arch Architecture, bool Multigrid = false>
+struct Fixture {
+
+  static std::shared_ptr<walberla::PoissonSolver>
+  make_solver(bool single_precision) {
+    if constexpr (Multigrid) {
+      return Factory<Architecture>::new_ek_solver_multigrid(
+          params.lattice, 0.01, Utils::Vector<bool, 3>{true, true, true},
+          1e-12, 500, single_precision);
+    } else {
+      return Factory<Architecture>::new_ek_solver(params.lattice, 0.01,
+                                                  single_precision);
+    }
+  }
 
   void runTest() {
     auto constexpr single_precision = std::is_same_v<FloatType, float>;
@@ -102,8 +121,7 @@ template <typename FloatType, lbmpy::Arch Architecture> struct Fixture {
         params.lattice, params.diffusion, 0., params.valency, params.ext_efield,
         params.density, params.advection, params.friction_coupling,
         single_precision, false, 0u);
-    auto ek_solver_handle = Factory<Architecture>::new_ek_solver(
-        params.lattice, 0.01, single_precision);
+    auto ek_solver_handle = make_solver(single_precision);
     ek_solver_handle->setup(false);
     auto &ek_species = *ek_species_handle;
     auto &ek_solver = *ek_solver_handle;
@@ -113,7 +131,9 @@ template <typename FloatType, lbmpy::Arch Architecture> struct Fixture {
     std::vector<double> potential_ref{};
     auto const &[lc, uc] = params.lattice->get_local_grid_range();
     auto const kw = 2. * std::numbers::pi / params.box_dimensions; // wavevector
-    auto const phi0 = single_precision ? 15.2319936752 : 15.2319875119;
+    // the multigrid solver always solves in double precision
+    auto const phi0 =
+        (single_precision and not Multigrid) ? 15.2319936752 : 15.2319875119;
     for (int i = lc[0]; i < uc[0]; ++i) {
       for (int j = lc[1]; j < uc[1]; ++j) {
         for (int k = lc[2]; k < uc[2]; ++k) {
@@ -244,6 +264,12 @@ using test_types = boost::mpl::list<float, double>;
 BOOST_AUTO_TEST_CASE_TEMPLATE(ek_poisson_solver_fft, FT, test_types) {
 #if defined(HAS_HEFFTE) and not defined(ESPRESSO_TEST_BUILD_FOR_GPU)
   Fixture<FT, lbmpy::Arch::CPU>().runTest();
+#endif
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ek_poisson_solver_multigrid, FT, test_types) {
+#if defined(HAS_HYPRE) and not defined(ESPRESSO_TEST_BUILD_FOR_GPU)
+  Fixture<FT, lbmpy::Arch::CPU, true>().runTest();
 #endif
 }
 
