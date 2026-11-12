@@ -143,6 +143,8 @@ if(NOT ESPRESSO_BUILD_WITH_WALBERLA_USE_AVX)
                    "--box_l=196;--particles_per_core=0;--single_precision")
   python_benchmark(FILE lb.py ARGUMENTS "--box_l=196;--particles_per_core=0")
 endif()
+python_benchmark(FILE ek_poisson.py ARGUMENTS "--solver=multigrid;--grid=64")
+python_benchmark(FILE ek_poisson.py ARGUMENTS "--solver=fft;--grid=64")
 
 add_custom_target(
   benchmarks_data
